@@ -325,27 +325,6 @@ void check_geom_valid_for_delta()
       }
     }
   }
-
-  // Check to make sure there are no straggling boundary surfaces in the model.
-  for (int32_t surf_idx = 0; surf_idx < model::surfaces.size(); ++surf_idx) {
-    if (model::surfaces[surf_idx]->bc_) {
-      const bool pos = std::find(root_surfaces.begin(), root_surfaces.end(),
-                         surf_idx + 1) == root_surfaces.end();
-      const bool neg = std::find(root_surfaces.begin(), root_surfaces.end(),
-                         -(surf_idx + 1)) == root_surfaces.end();
-      if (pos && neg) {
-        fatal_error(fmt::format(
-          "Boundary surface {} is not included in the region definition of the "
-          "root cell {}. "
-          "When using delta tracking, all boundary surfaces must be included "
-          "in "
-          "the region definition of the single cell in the root universe.",
-          model::surfaces[surf_idx]->id_, model::cells[root->cells_[0]]->id_));
-      }
-    }
-  }
-
-  model::root_cell_delta = root->cells_[0];
 }
 
 //==============================================================================
