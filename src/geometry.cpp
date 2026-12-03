@@ -525,13 +525,20 @@ BoundaryInfo distance_to_boundary(GeometryState& p)
 
 BoundaryInfo distance_to_external_boundary(GeometryState& p)
 {
-  auto [dist, surf] =
-    model::cells[model::root_cell_delta]->distance(p.r(), p.u(), 0, &p);
+  const auto & root_uni = model::universes[model::root_universe];
 
   BoundaryInfo info;
-  info.distance() = dist;
-  info.surface() = surf;
+  info.distance() = INFTY;
+  info.surface() = SURFACE_NONE;
   info.coord_level() = 1;
+  for (auto root_cell : root_uni->cells_) {
+    const auto [dist, surf] = model::cells[root_cell]->distance(p.r(), p.u(), SURFACE_NONE, &p);
+    const bool is_bc = model::surfaces[std::abs(surf) - 1]->bc_ != nullptr;
+    if (dist < info.distance() && is_bc) {
+      info.distance() = dist;
+      info.surface() = surf;
+    }
+  }
 
   return info;
 }

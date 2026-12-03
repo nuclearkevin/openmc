@@ -15,6 +15,7 @@ namespace openmc {
 
 class BoundaryInfo;
 class GeometryState;
+class Region;
 
 //==============================================================================
 //! OverlapKey to store cell and universe data of a single overlap, along with
@@ -52,10 +53,6 @@ namespace model {
 
 extern int root_universe;  //!< Index of root universe
 extern int n_coord_levels; //!< Number of CSG coordinate levels
-
-//! The single root cell allowed for delta tracking
-//! (containing boundary surfaces).
-extern int32_t root_cell_delta;
 
 extern vector<int64_t> overlap_check_count;
 
