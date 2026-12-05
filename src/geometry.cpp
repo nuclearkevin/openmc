@@ -23,8 +23,6 @@ namespace model {
 int root_universe {-1};
 int n_coord_levels;
 
-int32_t root_cell_delta {C_NONE};
-
 vector<int64_t> overlap_check_count;
 
 vector<OverlapKey> overlap_keys;
@@ -532,9 +530,8 @@ BoundaryInfo distance_to_external_boundary(GeometryState& p)
   info.surface() = SURFACE_NONE;
   info.coord_level() = 1;
   for (auto root_cell : root_uni->cells_) {
-    const auto [dist, surf] = model::cells[root_cell]->distance(p.r(), p.u(), SURFACE_NONE, &p);
-    const bool is_bc = model::surfaces[std::abs(surf) - 1]->bc_ != nullptr;
-    if (dist < info.distance() && is_bc) {
+    const auto [dist, surf] = model::cells[root_cell]->distance(p.r(), p.u(), SURFACE_NONE, &p, true);
+    if (dist < info.distance()) {
       info.distance() = dist;
       info.surface() = surf;
     }
