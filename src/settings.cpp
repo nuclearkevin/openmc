@@ -79,6 +79,7 @@ bool surf_mcpl_write {false};
 bool survival_biasing {false};
 bool survival_normalization {false};
 bool temperature_field_on {false};
+bool density_field_on {false};
 bool temperature_multipole {false};
 bool trigger_on {false};
 bool trigger_predict {false};
@@ -919,6 +920,69 @@ void read_settings_xml(pugi::xml_node root)
 
     // Instantiate the temperature field
     simulation::temperature_field = TemperatureField(tf_mesh_ptr, tf_values);
+  }
+
+  // Density field
+  if (check_for_node(root, "density_field")) {
+    if (!run_CE) {
+      throw std::runtime_error(
+        "Density fields are not supported in multi-group mode.");
+    }
+
+    // The random ray solver does not apply temperature fields. Leave the flag
+    // off here so that every consumer of the field -- cross section loading,
+    // transport, plotting -- agrees that it is not in use, rather than each
+    // one having to exclude the solver on its own. The field is still parsed
+    // so that malformed input is still reported.
+    if (solver_type == SolverType::RANDOM_RAY) {
+      warning("Density fields are not supported with the random ray "
+              "solver. It will be ignored during this simulation.");
+    } else {
+      density_field_on = true;
+    }
+
+    // Get pointer to temperature_field node
+    auto node_df = root.child("density_field");
+
+    // Mesh parameter
+    Mesh* df_mesh_ptr;
+    if (check_for_node(node_df, "mesh")) {
+      int dens = std::stoi(get_node_value(node_df, "mesh"));
+      if (model::mesh_map.find(dens) == model::mesh_map.end()) {
+        throw std::runtime_error(fmt::format(
+          "Mesh {} specified for the density field does not exist.", dens));
+      }
+      df_mesh_ptr = model::meshes[model::mesh_map.at(dens)].get();
+      if (!dynamic_cast<RegularMesh*>(df_mesh_ptr) &&
+          !dynamic_cast<RectilinearMesh*>(df_mesh_ptr)) {
+        throw std::runtime_error(
+          "Density fields are only supported on regular and rectilinear "
+          "meshes.");
+      }
+    } else {
+      throw std::runtime_error(
+        "A mesh should be given for the density field.");
+    }
+
+    // Values parameter
+    vector<double> df_values;
+    if (check_for_node(node_df, "values")) {
+      auto dens = get_node_array<double>(node_df, "values");
+      if (dens.size() != df_mesh_ptr->n_bins()) {
+        throw std::runtime_error(
+          "Inconsistency in the density field: the number of "
+          "values must be equal to the number of bins in the mesh.");
+      }
+      for (const auto& b : dens) {
+        df_values.push_back(b);
+      }
+    } else {
+      throw std::runtime_error(
+        "Density values should be given for the density field.");
+    }
+
+    // Instantiate the temperature field
+    simulation::density_field = DensityField(df_mesh_ptr, df_values);
   }
 
   // Uniform fission source weighting mesh
