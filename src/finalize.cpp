@@ -152,6 +152,7 @@ int openmc_finalize()
   settings::survival_normalization = false;
   settings::temperature_default = 293.6;
   settings::temperature_field_on = false;
+  settings::density_field_on = false;
   settings::temperature_method = TemperatureMethod::NEAREST;
   settings::temperature_multipole = false;
   settings::temperature_range = {0.0, 0.0};
@@ -187,6 +188,7 @@ int openmc_finalize()
   simulation::ufs_mesh = nullptr;
 
   simulation::temperature_field = TemperatureField();
+  simulation::density_field = DensityField();
 
   data::energy_max = {INFTY, INFTY, INFTY, INFTY};
   data::energy_min = {0.0, 0.0, 0.0, 0.0};

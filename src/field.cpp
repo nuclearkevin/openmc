@@ -42,6 +42,16 @@ MeshCrossing ScalarField::next_mesh_crossing(
   return this->mesh_ptr()->next_mesh_crossing(current_bin, r, u);
 }
 
+int ScalarField::get_bin(const Position& r)
+{
+  int bin = this->mesh_ptr()->get_bin(r);
+  if (bin >= 0 && bin < this->values().size()) {
+    return bin;
+  } else {
+    return C_NONE;
+  }
+}
+
 void TemperatureField::validate_temperature(double temperature)
 {
   if (!std::isfinite(temperature) || temperature < 0.0) {
@@ -99,14 +109,23 @@ double TemperatureField::get_sqrtkT(int bin)
   return -1.0;
 }
 
-int TemperatureField::get_bin(const Position& r)
+DensityField::DensityField(Mesh* mesh_ptr, vector<double> values)
+  : ScalarField(mesh_ptr, values, "DensityField")
 {
-  int bin = mesh_ptr()->get_bin(r);
-  if (bin >= 0 && bin < values().size()) {
-    return bin;
-  } else {
-    return C_NONE;
+  for (int i = 0; i < this->values().size(); ++i) {
+    if (this->value(i) <= 0.0) {
+      throw std::runtime_error {
+        fmt::format("Element {} of the density field is less than or equal to zero.", i)};
+    }
   }
+}
+
+double DensityField::get_density(int bin)
+{
+  if (bin >= 0 && bin < values().size()) {
+    return this->value(bin);
+  }
+  return -1.0;
 }
 
 //==============================================================================
@@ -166,6 +185,59 @@ extern "C" int openmc_temperature_field_get_temperature(
 extern "C" size_t openmc_temperature_field_size()
 {
   return simulation::temperature_field.values().size();
+}
+
+extern "C" int openmc_density_field_set_density(
+  int32_t index, double density)
+{
+  if (index < 0 || index >= simulation::density_field.values().size()) {
+    set_errmsg("Index in density field is out of bounds.");
+    return OPENMC_E_OUT_OF_BOUNDS;
+  }
+
+  if (density <= 0.0) {
+    set_errmsg(fmt::format("Invalid density {} for density field element {}", density, index));
+    return OPENMC_E_INVALID_ARGUMENT;
+  }
+
+  simulation::density_field.value(index) = density;
+  return 0;
+}
+
+extern "C" int openmc_density_field_get_mesh(int32_t* index)
+{
+  if (!simulation::density_field.has_mesh()) {
+    *index = C_NONE;
+    return 0;
+  }
+
+  const auto* mesh = simulation::density_field.mesh_ptr();
+  auto it = model::mesh_map.find(mesh->id());
+  if (it == model::mesh_map.end()) {
+    set_errmsg(
+      "Density field mesh could not be found in the meshes array.");
+    return OPENMC_E_INVALID_ID;
+  }
+
+  *index = it->second;
+  return 0;
+}
+
+extern "C" int openmc_density_field_get_density(
+  int32_t index, double* density)
+{
+  if (index < 0 || index >= simulation::density_field.values().size()) {
+    set_errmsg("Index in density field is out of bounds.");
+    return OPENMC_E_OUT_OF_BOUNDS;
+  }
+
+  *density = simulation::density_field.value(index);
+  return 0;
+}
+
+extern "C" size_t openmc_density_field_size()
+{
+  return simulation::density_field.values().size();
 }
 
 } // namespace openmc

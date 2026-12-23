@@ -30,6 +30,12 @@ public:
   MeshCrossing next_mesh_crossing(
     int current_bin, const Position& r, const Direction& u);
 
+  //! Returns the bin number corresponding to the location of the particle.
+  //
+  //! \param[in] r Position of the particle
+  //! \return Corresponding bin number or -1 if outside the mesh
+  int get_bin(const Position& r);
+
   //----------------------------------------------------------------------------
   // Accessors
 
@@ -37,9 +43,9 @@ public:
   const std::string& field_type() const { return this->field_type_; }
 
   // Mesh pointer
-  Mesh* mesh_ptr() const
+  Mesh* mesh_ptr(bool error = true) const
   {
-    if (this->mesh_ptr_ == nullptr) {
+    if (this->mesh_ptr_ == nullptr && error) {
       fatal_error(fmt::format("No mesh found for {}!", this->field_type_));
     } else {
       return this->mesh_ptr_;
@@ -95,12 +101,24 @@ public:
   //! \param[in] bin Bin number
   //! \return Sqrt(k_Boltzmann * temperature) in eV
   double get_sqrtkT(int bin);
+};
 
-  //! Returns the bin number corresponding to the location of the particle.
+class DensityField : public ScalarField {
+public:
+  //----------------------------------------------------------------------------
+  // Constructors
+  DensityField() = default;
+  DensityField(Mesh* mesh_ptr, vector<double> values);
+
+  //----------------------------------------------------------------------------
+  // Methods
+
+  //! Returns the density in g/cc corresponding to a given bin number
+  //! relative to the mesh.
   //
-  //! \param[in] r Position of the particle
-  //! \return Corresponding bin number or -1 if outside the mesh
-  int get_bin(const Position& r);
+  //! \param[in] bin Bin number
+  //! \return Density in g/cc
+  double get_density(int bin);
 };
 
 } //  namespace openmc

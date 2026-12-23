@@ -295,6 +295,28 @@ int openmc_temperature_field_get_mesh(int32_t* index);
 int openmc_temperature_field_get_temperature(
   int32_t index, double* temperature);
 
+//! Set the density at a given index in the density field
+//
+//! \param[in] index Index in the field
+//! \param[in] density Density value to apply in g/cc
+//! \return Status (negative if an error occurred)
+int openmc_density_field_set_density(int32_t index, double density);
+
+//! Get the mesh associated with the density field
+//
+//! \param[out] index Index in the meshes array, or C_NONE if no density
+//!   field is configured
+//! \return Status (negative if an error occurred)
+int openmc_density_field_get_mesh(int32_t* index);
+
+//! Get the density at a given index in the density field
+//
+//! \param[in] index Index in the field
+//! \param[out] density Density value at the given index in g/cc
+//! \return Status (negative if an error occurred)
+int openmc_density_field_get_density(
+  int32_t index, double* density);
+
 int openmc_get_weight_windows_index(int32_t id, int32_t* idx);
 int openmc_weight_windows_get_id(int32_t index, int32_t* id);
 int openmc_weight_windows_set_id(int32_t index, int32_t id);
@@ -303,6 +325,11 @@ int openmc_weight_windows_set_id(int32_t index, int32_t id);
 //
 //! \return Number of values in the temperature field
 size_t openmc_temperature_field_size();
+
+//! Return the density field size (number of values)
+//
+//! \return Number of values in the density field
+size_t openmc_density_field_size();
 
 //! Updates weight window values using the specified tally
 //! \param[in] ww_idx Index of the weight window object

@@ -350,6 +350,7 @@ const RegularMesh* entropy_mesh {nullptr};
 const RegularMesh* ufs_mesh {nullptr};
 
 TemperatureField temperature_field;
+DensityField density_field;
 
 vector<double> k_generation;
 vector<int64_t> work_index;

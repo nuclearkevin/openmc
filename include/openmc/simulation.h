@@ -46,6 +46,7 @@ extern const RegularMesh* entropy_mesh;
 extern const RegularMesh* ufs_mesh;
 
 extern TemperatureField temperature_field;
+extern DensityField density_field;
 
 extern vector<double> k_generation;
 extern vector<int64_t> work_index;
