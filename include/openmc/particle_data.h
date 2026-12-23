@@ -299,6 +299,7 @@ public:
     }
     n_coord_last_ = 1;
     temperature_field_bin_ = C_NONE;
+    density_field_bin_ = C_NONE;
   }
 
   //! moves the particle by the specified distance to its next location
@@ -421,6 +422,10 @@ public:
   int& temperature_field_bin() { return temperature_field_bin_; }
   const int& temperature_field_bin() const { return temperature_field_bin_; }
 
+  // Current density field mesh bin
+  int& density_field_bin() { return density_field_bin_; }
+  const int& density_field_bin() const { return density_field_bin_; }
+
 private:
   int64_t id_ {-1}; //!< Unique ID
 
@@ -453,6 +458,7 @@ private:
   double density_mult_last_ {1.0}; //!< last density multiplier
 
   int temperature_field_bin_ {C_NONE}; //!< Current temperature field mesh bin
+  int density_field_bin_ {C_NONE};     //!< Current density field mesh bin
 
 #ifdef OPENMC_DAGMC_ENABLED
   moab::DagMC::RayHistory history_;

@@ -205,6 +205,9 @@ void Particle::from_source(const SourceSite* src)
 
   if (settings::temperature_field_on)
     temperature_field_bin() = FIELD_BIN_UNKNOWN;
+
+  if (settings::density_field_on)
+    density_field_bin() = FIELD_BIN_UNKNOWN;
 }
 
 void Particle::event_calculate_xs()
@@ -255,6 +258,9 @@ void Particle::event_calculate_xs()
   // Resolve the field temperature before checking the cross-section cache.
   if (settings::temperature_field_on)
     update_temperature();
+  // Repeat for field densities.
+  if (settings::density_field_on)
+    update_density();
 
   // Calculate microscopic and macroscopic cross sections
   if (material() != MATERIAL_VOID) {
@@ -303,8 +309,9 @@ TransportEvent Particle::event_advance()
   TransportEvent event = TransportEvent::SURFACE_CROSSING;
   bool temperature_field_crossing = false;
   int next_temperature_field_bin = C_NONE;
+  MeshCrossing crossing; //< cache to avoid a second lookup on the density field if the meshes are the same 
   if (settings::temperature_field_on) {
-    const auto crossing = simulation::temperature_field.next_mesh_crossing(
+    crossing = simulation::temperature_field.next_mesh_crossing(
       temperature_field_bin(), r(), u());
     if (crossing.distance < boundary().distance() - FP_COINCIDENT) {
       boundary().distance() = crossing.distance;
@@ -316,6 +323,28 @@ TransportEvent Particle::event_advance()
                  FP_COINCIDENT) {
       temperature_field_crossing = true;
       next_temperature_field_bin = crossing.next_bin;
+    }
+  }
+
+  bool density_field_crossing = false;
+  int next_density_field_bin = C_NONE;
+  if (settings::density_field_on) {
+    const bool same_mesh = simulation::density_field.mesh_ptr(false) == simulation::temperature_field.mesh_ptr(false);
+    if (!settings::temperature_field_on || !same_mesh) {
+      crossing = simulation::density_field.next_mesh_crossing(
+        density_field_bin(), r(), u());
+    }
+    if (crossing.distance < boundary().distance() - FP_COINCIDENT) {
+      boundary().distance() = crossing.distance;
+      event = TransportEvent::NONE;
+      density_field_crossing = true;
+      next_density_field_bin = crossing.next_bin;
+    } else if (crossing.distance < INFTY &&
+               std::abs(crossing.distance - boundary().distance()) <=
+                 FP_COINCIDENT &&
+               event == TransportEvent::SURFACE_CROSSING) {
+      density_field_crossing = true;
+      next_density_field_bin = crossing.next_bin;
     }
   }
 
@@ -332,9 +361,11 @@ TransportEvent Particle::event_advance()
   if (distance == distance_cutoff) {
     event = TransportEvent::NONE;
     temperature_field_crossing = false;
+    density_field_crossing = false;
   } else if (collision_distance() <= boundary().distance()) {
     event = TransportEvent::COLLISION;
     temperature_field_crossing = false;
+    density_field_crossing = false;
   }
 
   // Advance particle in space and time
@@ -382,6 +413,16 @@ TransportEvent Particle::event_advance()
 #endif
   }
 
+  if (density_field_crossing) {
+    density_mult_last() = density_mult();
+    density_field_bin() = next_density_field_bin;
+#ifdef OPENMC_DAGMC_ENABLED
+    // A mesh-only stop truncates the ray; geometry crossings manage history.
+    if (event == TransportEvent::NONE)
+      history().reset();
+#endif
+  }
+
   return event;
 }
 
@@ -402,9 +443,31 @@ void Particle::update_temperature()
   }
 }
 
+void Particle::update_density()
+{
+  // If density field is enabled but the bin is not set, determine the bin
+  // based on the particle's current position
+  auto& bin = density_field_bin();
+  if (settings::density_field_on && bin == FIELD_BIN_UNKNOWN) {
+    bin = simulation::density_field.get_bin(r() + TINY_BIT * u());
+  }
+
+  // Set the particle's density multiplier based on the field or the 
+  // cell's density multiplier
+  if (settings::density_field_on && bin != C_NONE) {
+    // Density field uses g/cc. Need to fetch the material density (g/cc) and convert to a
+    // density multiplier.
+    const int mat = model::cells[lowest_coord().cell()]->material(cell_instance());
+    density_mult() = simulation::density_field.get_density(bin) / model::materials[mat]->density_gpcc();
+  } else {
+    density_mult() = model::cells[lowest_coord().cell()]->density_mult(cell_instance());
+  }
+}
+
 void Particle::event_cross_surface()
 {
   sqrtkT_last() = sqrtkT();
+  density_mult_last() = density_mult();
   // Saving previous cell data
   for (int j = 0; j < n_coord(); ++j) {
     cell_last(j) = coord(j).cell();
@@ -560,9 +623,12 @@ void Particle::event_collide()
 
   if (near_surface && alive()) {
     sqrtkT_last() = sqrtkT();
+    density_mult_last() = density_mult();
     reconcile_cell_after_collision(*this);
     if (settings::temperature_field_on && alive())
       temperature_field_bin() = FIELD_BIN_UNKNOWN;
+    if (settings::density_field_on && alive())
+      density_field_bin() = FIELD_BIN_UNKNOWN;
   }
 }
 
@@ -806,6 +872,8 @@ void Particle::cross_surface(const Surface& surf)
     }
     if (settings::temperature_field_on)
       temperature_field_bin() = FIELD_BIN_UNKNOWN;
+    if (settings::density_field_on)
+      density_field_bin() = FIELD_BIN_UNKNOWN;
   }
 }
 
@@ -868,6 +936,8 @@ void Particle::cross_reflective_bc(const Surface& surf, Direction new_u)
   u() = new_u;
   if (settings::temperature_field_on)
     temperature_field_bin() = FIELD_BIN_UNKNOWN;
+  if (settings::density_field_on)
+    density_field_bin() = FIELD_BIN_UNKNOWN;
 
   // Reassign particle's cell and surface
   coord(0).cell() = cell_last(0);
@@ -921,6 +991,8 @@ void Particle::cross_periodic_bc(
   u() = new_u;
   if (settings::temperature_field_on)
     temperature_field_bin() = FIELD_BIN_UNKNOWN;
+  if (settings::density_field_on)
+    density_field_bin() = FIELD_BIN_UNKNOWN;
 
   // Reassign particle's surface
   surface() = new_surface;

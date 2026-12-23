@@ -63,6 +63,24 @@ double plot_temperature(const Particle& p)
   return (sqrtkT * sqrtkT) / K_BOLTZMANN;
 }
 
+//! Density in [g/cc] to report for a plot pixel
+//
+//! Where a density field covers the position, the field takes precedence
+//! over the cell/material density carried by the particle, matching how
+//! densities are resolved during transport. Positions outside the field
+//! mesh fall back to the particle's own density.
+double plot_density(const Particle& p)
+{
+  Cell* c = model::cells.at(p.lowest_coord().cell()).get();
+  double density = c->density(p.cell_instance());
+  if (settings::density_field_on) {
+    int bin = simulation::density_field.get_bin(p.r());
+    if (bin != C_NONE)
+      density = simulation::density_field.get_density(bin);
+  }
+  return density;
+}
+
 } // namespace
 
 IdData::IdData(size_t h_res, size_t v_res, bool /*include_filter*/)
@@ -106,9 +124,8 @@ PropertyData::PropertyData(size_t h_res, size_t v_res, bool /*include_filter*/)
 void PropertyData::set_value(size_t y, size_t x, const Particle& p, int level,
   Filter* /*filter*/, FilterMatch* /*match*/)
 {
-  Cell* c = model::cells.at(p.lowest_coord().cell()).get();
   data_(y, x, 0) = plot_temperature(p);
-  data_(y, x, 1) = c->density(p.cell_instance());
+  data_(y, x, 1) = plot_density(p);
 }
 
 void PropertyData::set_overlap(size_t y, size_t x, int /*overlap_idx*/)
@@ -166,7 +183,7 @@ void RasterData::set_value(size_t y, size_t x, const Particle& p, int level,
 
   // set density (g/cm³)
   if (c->type_ != Fill::UNIVERSE && p.material() != MATERIAL_VOID) {
-    property_data_(y, x, 1) = c->density(p.cell_instance());
+    property_data_(y, x, 1) = plot_density(p);
   }
 }
 

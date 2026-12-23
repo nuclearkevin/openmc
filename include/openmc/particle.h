@@ -86,6 +86,9 @@ public:
   //! Apply the current cell/field temperature
   void update_temperature();
 
+  //! Apply the current cell/field density
+  void update_density();
+
   //! pulse-height recording
   void pht_collision_energy();
   void pht_secondary_particles();
